@@ -9,19 +9,19 @@ const MegaApp = (() => {
   let history = [];
   let analysis = null;
   let games = [];
+  let selectedNumbers = [];
 
   const $ = id => document.getElementById(id);
 
   function setStatus(message) {
-    const element = $("status");
-    if (element) element.textContent = message;
+    if ($("status")) $("status").textContent = message;
   }
 
   function saveHistory() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
     } catch (error) {
-      setStatus("Não foi possível salvar o histórico local.");
+      setStatus("Não foi possível salvar o histórico.");
     }
   }
 
@@ -36,12 +36,11 @@ const MegaApp = (() => {
 
       history.sort((a, b) => a.numero - b.numero);
 
-      if (history.length) {
-        runAnalysis();
-      }
+      if (history.length) runAnalysis();
 
       renderGames();
       renderDatabase();
+
     } catch (error) {
       history = [];
       games = [];
@@ -50,11 +49,10 @@ const MegaApp = (() => {
   }
 
   function renderDatabase() {
-    const element = $("database");
-    if (!element) return;
-
-    element.textContent =
-      history.length + " concursos armazenados localmente.";
+    if ($("database")) {
+      $("database").textContent =
+        history.length + " concursos armazenados localmente.";
+    }
   }
 
   function runAnalysis() {
@@ -68,9 +66,13 @@ const MegaApp = (() => {
 
       renderStatistics();
       renderFrequency();
+      renderDelay();
       renderSpecial();
+      renderNumberSelector();
+      renderSelection();
 
       setStatus("Análise concluída com sucesso.");
+
     } catch (error) {
       setStatus("Erro na análise: " + error.message);
     }
@@ -81,21 +83,29 @@ const MegaApp = (() => {
 
     if ($("total")) $("total").textContent = a.totalConcursos;
     if ($("draws")) $("draws").textContent = a.totalConcursos * 6;
-    if ($("hot")) $("hot").textContent =
-      String(a.maisSorteadas[0].numero).padStart(2, "0");
 
-    if ($("cold")) $("cold").textContent =
-      String(a.menosSorteadas[0].numero).padStart(2, "0");
+    if ($("hot")) {
+      $("hot").textContent =
+        String(a.maisSorteadas[0].numero).padStart(2, "0");
+    }
 
-    if ($("even")) $("even").textContent =
-      a.distribuicao.soma.length
-        ? (Object.entries(a.distribuicao.pares).reduce(
-            (total, [pares, quantidade]) =>
-              total + Number(pares) * quantidade, 0
-          ) / a.totalConcursos).toFixed(2)
-        : "--";
+    if ($("cold")) {
+      $("cold").textContent =
+        String(a.menosSorteadas[0].numero).padStart(2, "0");
+    }
 
-    if ($("last")) $("last").textContent = a.ultimoConcurso;
+    if ($("even")) {
+      const totalPairs = Object.entries(a.distribuicao.pares)
+        .reduce((total, [pares, quantidade]) =>
+          total + Number(pares) * quantidade, 0);
+
+      $("even").textContent =
+        (totalPairs / a.totalConcursos).toFixed(2);
+    }
+
+    if ($("last")) {
+      $("last").textContent = a.ultimoConcurso;
+    }
   }
 
   function renderFrequency() {
@@ -107,13 +117,32 @@ const MegaApp = (() => {
     );
 
     element.innerHTML =
-      "<table><tr><th>Dezena</th><th>Aparições</th><th>Frequência</th></tr>" +
-      sorted.map(item =>
-        "<tr><td>" +
-        String(item.numero).padStart(2, "0") +
-        "</td><td>" + item.total +
-        "</td><td>" + item.percentual.toFixed(2) +
-        "%</td></tr>"
+      "<table><tr><th>Posição</th><th>Dezena</th><th>Aparições</th><th>Frequência</th></tr>" +
+      sorted.map((item, index) =>
+        "<tr><td>" + (index + 1) + "</td>" +
+        "<td><b>" + String(item.numero).padStart(2, "0") + "</b></td>" +
+        "<td>" + item.total + "</td>" +
+        "<td>" + item.percentual.toFixed(2) + "%</td></tr>"
+      ).join("") +
+      "</table>";
+  }
+
+  function renderDelay() {
+    const element = $("delay");
+    if (!element) return;
+
+    const sorted = [...analysis.atrasos].sort(
+      (a, b) =>
+        b.concursosSemSair - a.concursosSemSair ||
+        a.numero - b.numero
+    );
+
+    element.innerHTML =
+      "<table><tr><th>Posição</th><th>Dezena</th><th>Concursos sem sair</th></tr>" +
+      sorted.map((item, index) =>
+        "<tr><td>" + (index + 1) + "</td>" +
+        "<td><b>" + String(item.numero).padStart(2, "0") + "</b></td>" +
+        "<td>" + item.concursosSemSair + "</td></tr>"
       ).join("") +
       "</table>";
   }
@@ -138,6 +167,146 @@ const MegaApp = (() => {
         ).join("")
       : "Nenhum concurso especial identificado.";
   }
+
+  /* SELEÇÃO MANUAL */
+
+  function renderNumberSelector() {
+    const element = $("numberSelector");
+    if (!element) return;
+
+    element.innerHTML = Array.from({length: 60}, (_, i) => {
+      const number = i + 1;
+      const active = selectedNumbers.includes(number);
+
+      return "<button type='button' class='number-option " +
+        (active ? "selected" : "") +
+        "' data-number='" + number + "'>" +
+        String(number).padStart(2, "0") +
+        "</button>";
+    }).join("");
+  }
+
+  function renderSelection() {
+    if ($("selectedCount")) {
+      $("selectedCount").textContent =
+        selectedNumbers.length + "/6";
+    }
+
+    if ($("selectedNumbers")) {
+      $("selectedNumbers").innerHTML = selectedNumbers
+        .slice()
+        .sort((a, b) => a - b)
+        .map(n =>
+          "<div class='ball'>" +
+          String(n).padStart(2, "0") +
+          "</div>"
+        ).join("");
+    }
+
+    if ($("selectionResult") && selectedNumbers.length < 6) {
+      $("selectionResult").textContent =
+        "Selecione mais " + (6 - selectedNumbers.length) +
+        " dezena(s) para completar o jogo.";
+    }
+
+    const button = $("analyzeSelection");
+
+    if (button) {
+      button.disabled = selectedNumbers.length !== 6;
+    }
+
+    renderNumberSelector();
+  }
+
+  function toggleNumber(number) {
+    if (!Number.isInteger(number) || number < 1 || number > 60) {
+      return;
+    }
+
+    if (selectedNumbers.includes(number)) {
+      selectedNumbers = selectedNumbers.filter(n => n !== number);
+
+    } else {
+      if (selectedNumbers.length >= 6) {
+        setStatus("Você já selecionou seis dezenas.");
+        return;
+      }
+
+      selectedNumbers.push(number);
+    }
+
+    renderSelection();
+  }
+
+  function clearSelection() {
+    selectedNumbers = [];
+
+    if ($("selectionAnalysis")) {
+      $("selectionAnalysis").innerHTML = "";
+    }
+
+    renderSelection();
+  }
+
+  function analyzeSelection() {
+    if (!analysis || !history.length) {
+      alert("Primeiro carregue e analise o histórico.");
+      return;
+    }
+
+    if (selectedNumbers.length !== 6) {
+      alert("Selecione exatamente seis dezenas.");
+      return;
+    }
+
+    try {
+      const result = MegaAnalysis.compareGame(
+        selectedNumbers,
+        history
+      );
+
+      const element = $("selectionAnalysis");
+      if (!element) return;
+
+      const frequencyRows = result.frequenciaHistorica
+        .map((item, i) =>
+          "<tr><td>" +
+          String(item.numero).padStart(2, "0") +
+          "</td><td>" + item.total +
+          "</td><td>" + item.percentual.toFixed(2) +
+          "%</td><td>" +
+          result.atrasos[i].concursosSemSair +
+          "</td></tr>"
+        ).join("");
+
+      element.innerHTML =
+        "<div class='card'>" +
+        "<h2>Resultado da seleção</h2>" +
+        "<div class='grid'>" +
+        "<div class='stat'>Soma<strong>" + result.soma + "</strong></div>" +
+        "<div class='stat'>Pares<strong>" + result.pares + "</strong></div>" +
+        "<div class='stat'>Ímpares<strong>" + result.impares + "</strong></div>" +
+        "<div class='stat'>Consecutivos<strong>" + result.consecutivos + "</strong></div>" +
+        "</div>" +
+        "<h2>Histórico de cada dezena</h2>" +
+        "<div class='table-wrap'><table>" +
+        "<tr><th>Dezena</th><th>Aparições</th><th>Frequência</th><th>Atraso</th></tr>" +
+        frequencyRows +
+        "</table></div>" +
+        "<p class='small'>Os indicadores descrevem o histórico. Não representam previsão ou garantia de resultado.</p>" +
+        "</div>";
+
+      if ($("selectionResult")) {
+        $("selectionResult").textContent =
+          "Análise concluída com sucesso.";
+      }
+
+    } catch (error) {
+      alert("Erro na seleção: " + error.message);
+    }
+  }
+
+  /* JOGOS */
 
   function renderGames() {
     const element = $("games");
@@ -182,6 +351,7 @@ const MegaApp = (() => {
         result.generated + " jogos gerados em " +
         result.attempts + " tentativas."
       );
+
     } catch (error) {
       alert("Erro ao gerar jogos: " + error.message);
     }
@@ -216,14 +386,17 @@ const MegaApp = (() => {
     setStatus("Jogos salvos removidos.");
   }
 
+  /* ATUALIZAÇÃO DO HISTÓRICO */
+
   async function refresh() {
-    if (!window.MegaData || typeof MegaData.loadHistory !== "function") {
-      setStatus("Módulo de histórico ainda não instalado.");
+    if (!window.MegaData ||
+        typeof MegaData.loadHistory !== "function") {
+      setStatus("Módulo de histórico não encontrado.");
       return;
     }
 
     try {
-      await MegaData.loadHistory((message, progress) => {
+      const result = await MegaData.loadHistory((message, progress) => {
         setStatus(message);
 
         if ($("bar")) {
@@ -231,10 +404,12 @@ const MegaApp = (() => {
         }
       });
 
-      history = MegaData.getHistory();
+      history = result.history || MegaData.getHistory();
+
       saveHistory();
       renderDatabase();
       runAnalysis();
+
     } catch (error) {
       setStatus("Falha na atualização: " + error.message);
     }
@@ -243,24 +418,33 @@ const MegaApp = (() => {
   function init() {
     loadLocalData();
 
-    $("load")?.addEventListener("click", refresh);
-    $("quantity")?.addEventListener("change", () => {
-      const value = Math.max(1, Math.min(50,
-        Number($("quantity").value) || 5));
-      $("quantity").value = value;
+    $("numberSelector")?.addEventListener("click", event => {
+      const button = event.target.closest("[data-number]");
+      if (!button) return;
+
+      toggleNumber(Number(button.dataset.number));
     });
 
-    document.querySelectorAll("[data-action='analyze']")
-      .forEach(el => el.addEventListener("click", runAnalysis));
+    $("analyzeSelection")?.addEventListener(
+      "click",
+      analyzeSelection
+    );
 
-    document.querySelectorAll("[data-action='generate']")
-      .forEach(el => el.addEventListener("click", generateGames));
+    $("clearSelection")?.addEventListener(
+      "click",
+      clearSelection
+    );
 
-    document.querySelectorAll("[data-action='export']")
-      .forEach(el => el.addEventListener("click", exportGames));
+    $("load")?.addEventListener("click", refresh);
 
-    document.querySelectorAll("[data-action='clear-games']")
-      .forEach(el => el.addEventListener("click", clearGames));
+    $("quantity")?.addEventListener("change", () => {
+      const value = Math.max(
+        1,
+        Math.min(50, Number($("quantity").value) || 5)
+      );
+
+      $("quantity").value = value;
+    });
   }
 
   return {
@@ -269,7 +453,9 @@ const MegaApp = (() => {
     runAnalysis,
     generateGames,
     exportGames,
-    clearGames
+    clearGames,
+    analyzeSelection,
+    clearSelection
   };
 
 })();
