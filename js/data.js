@@ -1,12 +1,19 @@
 
-/* MEGA ANALISADOR — BANCO DE DADOS */
+/* MEGA ANALISADOR — BANCO DE DADOS
+   Fonte de dados: Resultado Mega
+   https://resultadomega.com.br/api/
+*/
 
 const MegaData = (() => {
 
-  const API_URL =
-    "https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena";
+  const API_HISTORY =
+    "https://resultadomega.com.br/api/concursos.json";
 
-  const STORAGE_KEY = "mega_analisador_historico_v1";
+  const API_LATEST =
+    "https://resultadomega.com.br/api/ultimo.json";
+
+  const STORAGE_KEY =
+    "mega_analisador_historico_v1";
 
   let history = [];
 
@@ -16,53 +23,74 @@ const MegaData = (() => {
     }
   }
 
-  // Aceita tanto os dados originais da CAIXA
-  // quanto os dados que já foram salvos no navegador.
   function normalizeContest(data) {
     if (!data) return null;
 
-    const lista = data.listaDezenas || data.dezenas;
+    let numero;
+    let dataApuracao;
+    let listaDezenas;
+    let especial = false;
 
-    if (!Array.isArray(lista)) return null;
+    // Formato compacto do histórico:
+    // [concurso, "AAAA-MM-DD", [dezenas]]
+    if (Array.isArray(data)) {
+      numero = Number(data[0]);
+      dataApuracao = data[1] || "";
+      listaDezenas = data[2];
 
-    const dezenas = lista.map(Number);
+    } else {
+      numero = Number(data.numero || data.concurso);
+
+      dataApuracao =
+        data.dataApuracao ||
+        data.data ||
+        "";
+
+      listaDezenas =
+        data.listaDezenas ||
+        data.dezenas;
+
+      especial =
+        data.especial === true ||
+        Number(data.indicadorConcursoEspecial) === 1;
+    }
+
+    if (!Array.isArray(listaDezenas)) {
+      return null;
+    }
+
+    const dezenas = listaDezenas.map(Number);
 
     if (
+      !Number.isInteger(numero) ||
+      numero < 1 ||
       dezenas.length !== 6 ||
-      dezenas.some(n => !Number.isInteger(n) || n < 1 || n > 60) ||
+      dezenas.some(n =>
+        !Number.isInteger(n) || n < 1 || n > 60
+      ) ||
       new Set(dezenas).size !== 6
     ) {
       return null;
     }
 
-    const numero = Number(data.numero);
-
-    if (!Number.isInteger(numero) || numero < 1) {
-      return null;
+    // A Mega da Virada é identificada pela data de 31/12.
+    if (String(dataApuracao).endsWith("-12-31")) {
+      especial = true;
     }
 
     return {
       numero,
-      data: data.dataApuracao || data.data || "",
+      data: dataApuracao,
       dezenas: dezenas.sort((a, b) => a - b),
-      especial:
-        Number(data.indicadorConcursoEspecial) === 1 ||
-        data.especial === true
+      especial
     };
   }
 
-  async function fetchContest(id) {
-
-    // Último concurso: /megasena
-    // Concurso específico: /megasena/1234
-    const url = id === "ultimo"
-      ? API_URL
-      : API_URL + "/" + id;
-
+  async function requestJSON(url) {
     const response = await fetch(url, {
       method: "GET",
       headers: {
-        "Accept": "application/json, text/plain, */*"
+        "Accept": "application/json"
       },
       cache: "no-store"
     });
@@ -71,21 +99,7 @@ const MegaData = (() => {
       throw new Error("Erro HTTP " + response.status);
     }
 
-    const data = await response.json();
-    const contest = normalizeContest(data);
-
-    if (!contest) {
-      throw new Error("Resposta inválida da CAIXA.");
-    }
-
-    if (
-      id !== "ultimo" &&
-      contest.numero !== Number(id)
-    ) {
-      throw new Error("Número de concurso divergente.");
-    }
-
-    return contest;
+    return await response.json();
   }
 
   function loadLocal() {
@@ -113,11 +127,12 @@ const MegaData = (() => {
         STORAGE_KEY,
         JSON.stringify(history)
       );
+
       return true;
 
     } catch (error) {
       throw new Error(
-        "Não foi possível salvar o histórico no navegador."
+        "Não foi possível salvar os resultados no navegador."
       );
     }
   }
@@ -128,105 +143,99 @@ const MegaData = (() => {
 
     report(
       callback,
-      "Consultando último concurso da CAIXA...",
-      0
+      "Baixando histórico completo...",
+      5
     );
 
-    // Consulta correta do último concurso.
-    const latest = await fetchContest("ultimo");
+    try {
 
-    const contests = new Map(
-      history.map(c => [c.numero, c])
-    );
+      // Busca o histórico inteiro em uma única requisição.
+      const rawHistory = await requestJSON(API_HISTORY);
 
-    contests.set(latest.numero, latest);
-
-    const missing = [];
-
-    for (let n = 1; n <= latest.numero; n++) {
-      if (!contests.has(n)) {
-        missing.push(n);
+      if (!Array.isArray(rawHistory)) {
+        throw new Error("Formato do histórico inválido.");
       }
-    }
 
-    const batchSize = 4;
-
-    let completed = 0;
-    let errors = 0;
-
-    for (
-      let i = 0;
-      i < missing.length;
-      i += batchSize
-    ) {
-
-      const batch = missing.slice(i, i + batchSize);
-
-      const results = await Promise.all(
-        batch.map(async n => {
-          try {
-            return await fetchContest(n);
-          } catch (error) {
-            errors++;
-            return null;
-          }
-        })
+      report(
+        callback,
+        "Organizando os resultados...",
+        55
       );
 
-      results.forEach(contest => {
+      const contests = new Map();
+
+      rawHistory.forEach(item => {
+        const contest = normalizeContest(item);
+
         if (contest) {
           contests.set(contest.numero, contest);
         }
       });
 
-      completed += batch.length;
+      if (contests.size === 0) {
+        throw new Error("Nenhum concurso válido encontrado.");
+      }
+
+      // Atualiza o último concurso com os dados completos.
+      try {
+        const latestData = await requestJSON(API_LATEST);
+
+        const latest = normalizeContest(latestData);
+
+        if (latest) {
+          contests.set(latest.numero, latest);
+        }
+
+      } catch (error) {
+        console.warn(
+          "Não foi possível consultar o último concurso:",
+          error
+        );
+      }
 
       history = Array.from(contests.values())
         .sort((a, b) => a.numero - b.numero);
 
       saveLocal();
 
-      const progress = missing.length
-        ? Math.round(
-            completed / missing.length * 100
-          )
-        : 100;
+      const latest = getLatest();
 
       report(
         callback,
-        "Consultando concursos: " +
-        completed + "/" + missing.length +
-        " | Encontrados: " + history.length +
-        " | Falhas: " + errors,
-        progress
+        "Histórico atualizado: " +
+        history.length +
+        " concursos. Último: " +
+        latest.numero,
+        100
       );
 
-      if (i + batchSize < missing.length) {
-        await new Promise(resolve =>
-          setTimeout(resolve, 250)
-        );
-      }
+      return {
+        history: getHistory(),
+        latest: latest.numero,
+        errors: 0,
+        success: true
+      };
+
+    } catch (error) {
+
+      console.error("Erro ao atualizar histórico:", error);
+
+      // Preserva os dados anteriores.
+      loadLocal();
+
+      report(
+        callback,
+        "Falha na atualização: " + error.message,
+        0
+      );
+
+      return {
+        history: getHistory(),
+        latest: getLatest()?.numero || 0,
+        errors: 1,
+        success: false
+      };
     }
-
-    history = Array.from(contests.values())
-      .sort((a, b) => a.numero - b.numero);
-
-    saveLocal();
-
-    const message = errors > 0
-      ? "Histórico parcialmente atualizado: " +
-        history.length + " concursos. Falhas: " + errors
-      : "Histórico atualizado: " +
-        history.length + " concursos.";
-
-    report(callback, message, 100);
-
-    return {
-      history: getHistory(),
-      latest: latest.numero,
-      errors,
-      success: errors === 0
-    };
   }
 
   function getHistory() {
