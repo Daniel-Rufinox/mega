@@ -4,51 +4,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1020">
 <title>Mega Analisador</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1020;color:#f1f5f9;font-family:Arial,sans-serif;padding:18px}
-.container{max-width:900px;margin:auto}
-header{text-align:center;padding:20px 0}
+body{margin:0;background:#0b1020;color:#f1f5f9;font-family:Arial,sans-serif;padding:16px}
+.container{max-width:950px;margin:auto}
+header{text-align:center;padding:25px 0}
 h1{color:#38bdf8;margin-bottom:8px}
-.subtitle{color:#94a3b8}
-.card{background:#151e32;border:1px solid #263650;border-radius:14px;padding:18px;margin:15px 0}
 h2{font-size:18px;color:#7dd3fc;margin-top:0}
-button{background:#0284c7;color:white;border:0;padding:13px 17px;border-radius:9px;font-weight:bold;cursor:pointer;margin:5px 3px}
+.subtitle,.small{color:#94a3b8;font-size:13px}
+.card{background:#151e32;border:1px solid #263650;border-radius:14px;padding:18px;margin:15px 0}
+button{background:#0284c7;color:white;border:0;padding:12px 16px;border-radius:9px;font-weight:bold;cursor:pointer;margin:5px 3px}
+button.secondary{background:#334155}
+button.danger{background:#991b1b}
 button:disabled{opacity:.5}
 input,select{background:#0b1020;color:white;border:1px solid #475569;padding:12px;border-radius:8px;width:100%;margin:8px 0}
-.status{color:#94a3b8;font-size:13px;margin-top:12px}
 .progress{height:9px;background:#334155;border-radius:10px;overflow:hidden;margin:12px 0}
 .bar{height:100%;width:0;background:#38bdf8;transition:width .2s}
+.status{color:#94a3b8;font-size:13px;margin-top:12px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.stat{background:#0b1020;padding:13px;border-radius:9px;text-align:center}
-.stat strong{display:block;color:#38bdf8;font-size:23px;margin-top:7px}
+.stat{background:#0b1020;padding:13px;border-radius:9px;text-align:center;font-size:12px}
+.stat strong{display:block;color:#38bdf8;font-size:22px;margin-top:7px}
 .numbers{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .ball{width:42px;height:42px;background:#075985;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold}
-.game{background:#0b1020;padding:12px;border-radius:9px;margin:10px 0}
+.game{background:#0b1020;padding:13px;border-radius:9px;margin:10px 0}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:9px;border-bottom:1px solid #334155;text-align:center}
-.small{font-size:12px;color:#94a3b8}
+.table-wrap{overflow-x:auto}
 @media(max-width:500px){.grid{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
+
 <body>
 <div class="container">
+
 <header>
 <h1>🎯 MEGA ANALISADOR</h1>
-<div class="subtitle">Laboratório de análise estatística da Mega-Sena</div>
+<div class="subtitle">Análise estatística da Mega-Sena e Mega da Virada</div>
 </header>
 
-<div class="card">
+<section class="card">
 <h2>📡 Banco de resultados</h2>
-<div id="database">Nenhum histórico carregado.</div>
+<div id="database">Carregando dados locais...</div>
 <div class="progress"><div class="bar" id="bar"></div></div>
-<div class="status" id="status">Aguardando atualização.</div>
-<button id="load" onclick="loadHistory()">Carregar histórico completo</button>
-<button onclick="analyze()">Analisar resultados</button>
-</div>
+<div class="status" id="status">Preparado para atualização.</div>
+<button id="load">Atualizar resultados da CAIXA</button>
+<button class="secondary" id="analyze">Analisar histórico</button>
+</section>
 
-<div class="card">
+<section class="card">
 <h2>📊 Estatísticas gerais</h2>
 <div class="grid">
 <div class="stat">Concursos<strong id="total">0</strong></div>
@@ -58,253 +64,68 @@ td,th{padding:9px;border-bottom:1px solid #334155;text-align:center}
 <div class="stat">Média de pares<strong id="even">--</strong></div>
 <div class="stat">Último concurso<strong id="last">--</strong></div>
 </div>
-</div>
+</section>
 
-<div class="card">
+<section class="card">
 <h2>🔥 Frequência das dezenas</h2>
-<div class="small">Quantidade de aparições no histórico carregado.</div>
-<div id="frequency"></div>
-</div>
+<div class="small">Ranking de aparições em todos os concursos carregados.</div>
+<div class="table-wrap" id="frequency">Aguardando análise.</div>
+</section>
 
-<div class="card">
-<h2>🧠 Gerador estatístico</h2>
+<section class="card">
+<h2>🧠 Gerador de jogos</h2>
+
 <label>Quantidade de jogos</label>
 <input id="quantity" type="number" min="1" max="50" value="5">
-<label>Perfil de seleção</label>
+
+<label>Estratégia estatística</label>
 <select id="profile">
-<option value="balanced">Equilibrado (pares e ímpares)</option>
-<option value="hot">Priorizar dezenas frequentes</option>
-<option value="cold">Priorizar dezenas menos frequentes</option>
-<option value="mixed">Misturar frequentes e atrasadas</option>
+<option value="balanced">Equilibrado</option>
+<option value="hot">Dezenas mais frequentes</option>
+<option value="cold">Dezenas mais atrasadas</option>
+<option value="mixed">Frequentes e atrasadas</option>
 <option value="random">Aleatório</option>
 </select>
-<button onclick="generate()">Gerar jogos</button>
+
+<button id="generate">Gerar jogos</button>
+<button class="secondary" id="export">Exportar jogos</button>
+<button class="danger" id="clear">Apagar jogos salvos</button>
+
 <div id="games"></div>
+</section>
+
+<section class="card">
+<h2>🏆 Histórico da Mega da Virada</h2>
+<div id="special">Aguardando dados.</div>
+</section>
+
 </div>
 
-<div class="card">
-<h2>🏆 Mega da Virada</h2>
-<div id="special">Carregue o histórico para visualizar.</div>
-</div>
-</div>
+<script src="js/analysis.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
 
 <script>
-const API="https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena/";
-const KEY="mega_analisador_historico_v1";
-let history=[];
-let frequency=Array(61).fill(0);
-let latest=0;
+/* INTEGRAÇÃO DOS CONTROLES DA INTERFACE */
 
-function save(){
-try{localStorage.setItem(KEY,JSON.stringify(history))}
-catch(e){document.getElementById("status").textContent="Limite de armazenamento local atingido."}
-}
-
-function loadSaved(){
-try{
-history=JSON.parse(localStorage.getItem(KEY)||"[]");
-history.sort((a,b)=>a.numero-b.numero);
-if(history.length){
-latest=Math.max(...history.map(x=>x.numero));
-updateDatabase();
-analyze();
-}
-}catch(e){history=[]}
-}
-
-async function getContest(n){
-const response=await fetch(API+n,{
-headers:{"Accept":"application/json"}
-});
-if(!response.ok)throw new Error("HTTP "+response.status);
-const d=await response.json();
-const dezenas=(d.listaDezenas||[]).map(Number);
-if(dezenas.length!==6||dezenas.some(x=>x<1||x>60))return null;
-return {
-numero:Number(d.numero||n),
-data:d.dataApuracao||"",
-dezenas:dezenas,
-especial:Number(d.indicadorConcursoEspecial)===1
-};
-}
-
-function updateDatabase(){
-document.getElementById("database").innerHTML=
-"Histórico local: <b>"+history.length+"</b> concursos carregados.";
-}
-
-async function loadHistory(){
-const button=document.getElementById("load");
-const status=document.getElementById("status");
-const bar=document.getElementById("bar");
-button.disabled=true;
-
-try{
-status.textContent="Consultando o último concurso...";
-const last=await getContest("ultimo");
-latest=last.numero;
-
-const saved=new Map(history.map(x=>[x.numero,x]));
-saved.set(last.numero,last);
-
-const missing=[];
-for(let n=1;n<=latest;n++){
-if(!saved.has(n))missing.push(n);
-}
-
-history=Array.from(saved.values());
-save();
-
-let completed=0;
-const total=missing.length;
-
-status.textContent="Baixando "+total+" concursos antigos...";
-
-for(let i=0;i<missing.length;i+=6){
-const batch=missing.slice(i,i+6);
-const results=await Promise.all(batch.map(async n=>{
-try{return await getContest(n)}
-catch(e){return null}
-}));
-
-results.forEach(x=>{
-if(x)saved.set(x.numero,x);
+document.getElementById("analyze").addEventListener("click",()=>{
+MegaApp.runAnalysis();
 });
 
-completed+=batch.length;
-history=Array.from(saved.values()).sort((a,b)=>a.numero-b.numero);
-
-if(completed%60===0||completed===total){
-save();
-}
-
-bar.style.width=(total?completed/total*100:100)+"%";
-status.textContent="Processados: "+completed+" de "+total+
-" | Concursos encontrados: "+history.length;
-}
-
-history=Array.from(saved.values()).sort((a,b)=>a.numero-b.numero);
-save();
-analyze();
-status.textContent="Atualização concluída. "+history.length+" concursos disponíveis.";
-}catch(e){
-status.textContent="Falha ao acessar a CAIXA: "+e.message+
-". Tente novamente mais tarde ou verifique a conexão.";
-}finally{
-button.disabled=false;
-}
-}
-
-function analyze(){
-if(!history.length){
-alert("Carregue o histórico primeiro.");
-return;
-}
-
-frequency=Array(61).fill(0);
-let evenTotal=0;
-let drawCount=0;
-
-history.forEach(c=>{
-c.dezenas.forEach(n=>frequency[n]++);
-evenTotal+=c.dezenas.filter(n=>n%2===0).length;
-drawCount++;
+document.getElementById("generate").addEventListener("click",()=>{
+MegaApp.generateGames();
 });
 
-const ranking=[];
-for(let n=1;n<=60;n++)ranking.push({n,count:frequency[n]});
-ranking.sort((a,b)=>b.count-a.count||a.n-b.n);
-
-document.getElementById("total").textContent=history.length;
-document.getElementById("draws").textContent=history.length*6;
-document.getElementById("hot").textContent=ranking[0].n.toString().padStart(2,"0");
-document.getElementById("cold").textContent=ranking[59].n.toString().padStart(2,"0");
-document.getElementById("even").textContent=(evenTotal/drawCount).toFixed(2);
-document.getElementById("last").textContent=history[history.length-1].numero;
-
-document.getElementById("frequency").innerHTML=
-"<table><tr><th>Dezena</th><th>Aparições</th><th>Frequência</th></tr>"+
-ranking.map(x=>"<tr><td>"+String(x.n).padStart(2,"0")+
-"</td><td>"+x.count+"</td><td>"+
-(x.count/(history.length)*100).toFixed(2)+"%</td></tr>").join("")+
-"</table>";
-
-const special=history.filter(x=>x.especial);
-document.getElementById("special").innerHTML=special.length?
-special.map(x=>"<div class='game'>Concurso "+x.numero+
-" | "+x.data+"<div class='numbers'>"+
-x.dezenas.map(n=>"<div class='ball'>"+String(n).padStart(2,"0")+"</div>").join("")+
-"</div></div>").join(""):"Nenhum concurso especial identificado nos dados carregados.";
-
-updateDatabase();
-}
-
-function generate(){
-if(!history.length){
-alert("Carregue o histórico primeiro.");
-return;
-}
-
-const quantity=Math.max(1,Math.min(50,Number(document.getElementById("quantity").value)||1));
-const profile=document.getElementById("profile").value;
-const games=[];
-const ranking=Array.from({length:60},(_,i)=>i+1);
-
-function weightedPick(pool,weights){
-const total=weights.reduce((a,b)=>a+b,0);
-let r=Math.random()*total;
-for(let i=0;i<pool.length;i++){
-r-=weights[i];
-if(r<=0)return pool[i];
-}
-return pool[pool.length-1];
-}
-
-for(let g=0;g<quantity;g++){
-let selected=[];
-let attempts=0;
-
-while(selected.length<6&&attempts<3000){
-attempts++;
-let pool=ranking.filter(n=>!selected.includes(n));
-let weights=pool.map(n=>{
-const f=frequency[n];
-if(profile==="hot")return f+1;
-if(profile==="cold")return 1/(f+1)*1000;
-if(profile==="mixed")return (f+1)*(1/(f+1)*1000);
-return 1;
+document.getElementById("export").addEventListener("click",()=>{
+MegaApp.exportGames();
 });
-let n=weightedPick(pool,weights);
-selected.push(n);
-}
 
-selected.sort((a,b)=>a-b);
-const evens=selected.filter(n=>n%2===0).length;
-const sum=selected.reduce((a,b)=>a+b,0);
+document.getElementById("clear").addEventListener("click",()=>{
+MegaApp.clearGames();
+});
 
-if(profile==="balanced"&& (evens<2||evens>4||sum<100||sum>250)){
-g--;
-if(attempts>2500)break;
-continue;
-}
-
-if(games.some(x=>x.join(",")===selected.join(","))){
-g--;
-continue;
-}
-games.push(selected);
-}
-
-document.getElementById("games").innerHTML=games.map((game,i)=>
-"<div class='game'><b>Jogo "+(i+1)+"</b><div class='numbers'>"+
-game.map(n=>"<div class='ball'>"+String(n).padStart(2,"0")+"</div>").join("")+
-"</div><span class='small'>Soma: "+game.reduce((a,b)=>a+b,0)+
-" | Pares: "+game.filter(n=>n%2===0).length+
-" | Ímpares: "+game.filter(n=>n%2!==0).length+"</span></div>"
-).join("");
-}
-
-loadSaved();
 </script>
+
 </body>
 </html>
